@@ -3,6 +3,7 @@
 import { useState, useCallback, useRef } from "react";
 import { UploadCloud, File, Image as ImageIcon, Video, CheckCircle2, Copy } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { upload } from "@vercel/blob/client";
 
 export function Uploader() {
   const [isDragActive, setIsDragActive] = useState(false);
@@ -56,39 +57,25 @@ export function Uploader() {
 
   const uploadFile = async (selectedFile: File) => {
     setIsUploading(true);
-    setUploadProgress(10); // Initial mock progress
+    setUploadProgress(0); // Initial progress
 
     try {
-      // Simulate progress updates, as Vercel Blob doesn't stream progress yet easily via simple fetch
-      const intervalId = setInterval(() => {
-        setUploadProgress((prev) => (prev >= 90 ? prev : prev + 10));
-      }, 300);
-
-      const response = await fetch(
-        `/api/upload?filename=${encodeURIComponent(selectedFile.name)}`,
-        {
-          method: "POST",
-          body: selectedFile,
+      const newBlob = await upload(selectedFile.name, selectedFile, {
+        access: 'public',
+        handleUploadUrl: '/api/upload',
+        onUploadProgress: (progressEvent) => {
+          setUploadProgress(progressEvent.percentage);
         }
-      );
+      });
 
-      clearInterval(intervalId);
-      setUploadProgress(100);
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || "Upload failed");
-      }
-
-      setUrl(data.url);
+      setUrl(newBlob.url);
     } catch (err: any) {
       console.error(err);
       setError(err.message || "An error occurred during upload.");
       setFile(null); // Reset file if failed
     } finally {
       setIsUploading(false);
-      setUploadProgress(0);
+      // Don't reset uploadProgress to 0 upon success, to visually signify completion
     }
   };
 
